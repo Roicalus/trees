@@ -56,7 +56,11 @@ h1{font:700 clamp(26px,3.6vw,36px)/1.05 "Inter Tight",Inter,sans-serif;margin:0;
 .fnd{background:#eef3f1;color:#14211e}.fnd:hover{background:#e0e9e5}
 
 .opts{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:16px;align-items:flex-end}
-.opt{display:grid;gap:6px}
+.opt{display:grid;gap:6px;justify-items:start}
+.seg[data-k=bias]{gap:0;padding:4px 2px}
+.seg[data-k=bias] button{margin:0 2px;max-width:160px;overflow:hidden;transition:max-width .42s cubic-bezier(.4,0,.2,1),padding .42s cubic-bezier(.4,0,.2,1),margin .42s,opacity .3s,background .25s,color .25s}
+.seg[data-k=bias] button.gone{max-width:0;padding-inline:0;margin:0;opacity:0;pointer-events:none}
+.seg[data-k=bias] button[data-v=mid]{cursor:default}
 .opt>span{font-size:13px;color:#b9d6cd;font-weight:500}
 .stp{display:inline-flex;align-items:center;border-radius:13px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:4px}
 .stp button{min-height:38px;min-width:40px;padding:0;font-size:20px;color:#fff}
@@ -154,8 +158,8 @@ kbd{font:600 12px Inter,sans-serif;padding:1px 6px;border:1px solid var(--bd);bo
  <div class="opts">
   <div class="opt" id="ordWrap"><span>Порядок m (макс. детей)</span>
    <div class="stp"><button type="button" id="mMinus" aria-label="Уменьшить m">−</button><output id="mVal">3</output><button type="button" id="mPlus" aria-label="Увеличить m">+</button></div></div>
-  <div class="opt" id="biasWrap"><span id="biasLbl">Медиана при разбиении</span>
-   <div class="seg" data-k="bias" role="group" aria-label="Медиана"><button data-v="left">левая</button><button data-v="right">правая</button></div></div>
+  <div class="opt" id="biasWrap"><span id="biasLbl">Медиана</span>
+   <div class="seg" data-k="bias" role="group" aria-label="Медиана"><button data-v="left">левая</button><button data-v="mid" tabindex="-1">посередине</button><button data-v="right">правая</button></div></div>
   <div class="opt" id="repWrap"><span>Замена при удалении</span>
    <div class="seg" data-k="rep" role="group" aria-label="Замена"><button data-v="succ">преемник</button><button data-v="pred">предшественник</button></div></div>
   <div class="opt"><span>Показ операций</span>
@@ -591,8 +595,8 @@ function controls(){
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.type));
  document.querySelectorAll('.seg[data-k] button').forEach(b=>b.setAttribute('aria-pressed',String(S[b.parentNode.dataset.k])===b.dataset.v));
  $('ordWrap').hidden=$('biasWrap').hidden=!isB;
- const odd=S.m%2===1;$('biasLbl').textContent=odd?`Медиана: при нечётном m = ${S.m} она одна`:`Медиана при разбиении (из ${S.m} ключей)`;
- document.querySelectorAll('[data-k=bias] button').forEach(b=>{b.disabled=odd;b.title=odd?'При нечётном m в переполненном узле нечётное число ключей — медиана одна. Выберите чётное m (4, 6…)':''});$('repWrap').hidden=S.type==='bp';
+ const odd=S.m%2===1;
+ document.querySelectorAll('[data-k=bias] button').forEach(b=>{const mid=b.dataset.v==='mid';b.classList.toggle('gone',mid?!odd:odd);b.tabIndex=(mid?!odd:odd)?-1:0;if(mid){b.setAttribute('aria-pressed',odd);b.title=`При нечётном m = ${S.m} в переполненном узле ${S.m} ключей — медиана одна, ровно посередине`}});$('repWrap').hidden=S.type==='bp';
  $('mVal').textContent=S.m;$('mMinus').disabled=S.m<=3;$('mPlus').disabled=S.m>=10;
  $('tName').textContent=name()+(isB?` · m=${S.m}`:'');
  $('info').textContent=S.type==='bst'
@@ -620,7 +624,7 @@ $('bUndo').onclick=undo;$('bRedo').onclick=redo;
 $('bClr').onclick=()=>{if(!S.root)return;stop();pushHist(mark('очистка'));S.root=null;S.order=[];single("Всё очищено. «Отменить» вернёт дерево")};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===S.type)return;pushHist(mark(`смена типа на ${b.textContent}`));S.type=b.dataset.v;rebuild()};
 document.querySelectorAll('.seg[data-k]').forEach(g=>g.onclick=e=>{
- const b=e.target.closest('button'),k=g.dataset.k;if(!b||String(S[k])===b.dataset.v)return;
+ const b=e.target.closest('button'),k=g.dataset.k;if(!b||b.dataset.v==='mid'||String(S[k])===b.dataset.v)return;
  if(k==='bias'){pushHist(mark(`медиана: ${b.textContent}`));S.bias=b.dataset.v;rebuild();return}
  S[k]=k==='speed'?+b.dataset.v:b.dataset.v;
  if(k==='speed'&&timer){clearTimeout(timer);timer=setTimeout(tick,delay())}
