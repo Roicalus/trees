@@ -154,7 +154,7 @@ kbd{font:600 12px Inter,sans-serif;padding:1px 6px;border:1px solid var(--bd);bo
  <div class="opts">
   <div class="opt" id="ordWrap"><span>Порядок m (макс. детей)</span>
    <div class="stp"><button type="button" id="mMinus" aria-label="Уменьшить m">−</button><output id="mVal">3</output><button type="button" id="mPlus" aria-label="Увеличить m">+</button></div></div>
-  <div class="opt" id="biasWrap"><span>Медиана при разбиении</span>
+  <div class="opt" id="biasWrap"><span id="biasLbl">Медиана при разбиении</span>
    <div class="seg" data-k="bias" role="group" aria-label="Медиана"><button data-v="left">левая</button><button data-v="right">правая</button></div></div>
   <div class="opt" id="repWrap"><span>Замена при удалении</span>
    <div class="seg" data-k="rep" role="group" aria-label="Замена"><button data-v="succ">преемник</button><button data-v="pred">предшественник</button></div></div>
@@ -253,8 +253,9 @@ const leaf=n=>!n.children.length;
 const N=(keys,children=[])=>({keys,children});
 const maxK=()=>S.m-1;
 const minInt=()=>Math.ceil(S.m/2)-1;
-const minLeaf=()=>bp()?Math.ceil((S.m-1)/2):Math.ceil(S.m/2)-1;
+const minLeaf=()=>Math.ceil(S.m/2)-1;
 const ids=n=>n.keys.map(k=>(bp()&&!leaf(n)?'I':'K')+k);
+const medName=len=>len%2?'медиана':(S.bias==='left'?'левая медиана':'правая медиана');
 function cidx(n,k){let i=0;while(i<n.keys.length&&(bp()?k>=n.keys[i]:k>n.keys[i]))i++;return i}
 function via(n,k,i){
  const a=n.keys[i-1],b=n.keys[i];
@@ -281,13 +282,13 @@ function btInsert(k){
  while(x.keys.length>maxK()){
   const lf=leaf(x),len=x.keys.length;let L,R,up,how;
   if(bp()&&lf){
-   const s=S.bias==='left'?Math.ceil(len/2):Math.floor(len/2);
+   const s=S.bias==='left'?Math.floor((len-1)/2):Math.ceil((len-1)/2);
    L=N(x.keys.slice(0,s));R=N(x.keys.slice(s));up=R.keys[0];
-   how=`Лист ${fmt(x.keys)} → ${fmt(L.keys)} и ${fmt(R.keys)}, ${up} копируется вверх`;
+   how=`Лист ${fmt(x.keys)} → ${fmt(L.keys)} и ${fmt(R.keys)}, ${medName(len)} ${up} копируется вверх`;
   }else{
    const mid=S.bias==='left'?Math.floor((len-1)/2):Math.ceil((len-1)/2);
    up=x.keys[mid];L=N(x.keys.slice(0,mid),x.children.slice(0,mid+1));R=N(x.keys.slice(mid+1),x.children.slice(mid+1));
-   how=`Узел ${fmt(x.keys)} → ${fmt(L.keys)} | ${up} | ${fmt(R.keys)}, медиана ${up} поднимается`;
+   how=`Узел ${fmt(x.keys)} → ${fmt(L.keys)} | ${up} | ${fmt(R.keys)}, ${medName(len)} ${up} поднимается`;
   }
   if(!path.length){S.root=N([up],[L,R]);snap(`${how}; новый корень [${up}]`,[up],'split');break}
   const[p,i]=path.pop();p.keys.splice(i,0,up);p.children.splice(i,1,L,R);
@@ -589,7 +590,9 @@ function controls(){
  const isB=S.type!=='bst';
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.type));
  document.querySelectorAll('.seg[data-k] button').forEach(b=>b.setAttribute('aria-pressed',String(S[b.parentNode.dataset.k])===b.dataset.v));
- $('ordWrap').hidden=$('biasWrap').hidden=!isB;$('repWrap').hidden=S.type==='bp';
+ $('ordWrap').hidden=$('biasWrap').hidden=!isB;
+ const odd=S.m%2===1;$('biasLbl').textContent=odd?`Медиана: при нечётном m = ${S.m} она одна`:`Медиана при разбиении (из ${S.m} ключей)`;
+ document.querySelectorAll('[data-k=bias] button').forEach(b=>{b.disabled=odd;b.title=odd?'При нечётном m в переполненном узле нечётное число ключей — медиана одна. Выберите чётное m (4, 6…)':''});$('repWrap').hidden=S.type==='bp';
  $('mVal').textContent=S.m;$('mMinus').disabled=S.m<=3;$('mPlus').disabled=S.m>=10;
  $('tName').textContent=name()+(isB?` · m=${S.m}`:'');
  $('info').textContent=S.type==='bst'
