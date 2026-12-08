@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BST, B-tree, B+ tree</title>
+<meta name="claude:search" content="Интерактивный тренажёр по деревьям поиска: двоичное дерево поиска (BST), B-дерево и B+-дерево. Вводишь числа или получаешь случайный список нужной длины, чтобы построить дерево самому и сверить, вставляешь, удаляешь, ищешь и смотришь анимацию каждого шага: сравнения по пути, разбиение узла, заём у брата, слияние. Есть проигрыватель шагов, скорость, отмена и повтор. Похоже на учебные визуализаторы структур данных.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: спокойный учебный инструмент
+   IDEA: схема на табло — дерево как станции и линии, проигрыватель шагов
+   PICTURE: само дерево, крупно, на точечной сетке, ключи плавно переезжают
+   COLOUR and TYPE: глубокий зелёный, белый, лайм — затронуто, голубой — сравниваем, коралл — удаление; Inter Tight + Inter
+   LAYOUT: зелёная панель управления, карточка-холст с проигрывателем, шаги справа (снизу на телефоне) */
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef3f1,#08130f);--card:light-dark(#ffffff,#0f1f1b);--ink:light-dark(#14211e,#e8f1ee);--mute:light-dark(#5b6b67,#93a8a2);
+ --top:#00463c;--top2:#0b5a4d;--lime:#e6f5c8;--limeD:#c9eb8a;--coral:#ff6f59;
+ --node:light-dark(#ffffff,#123129);--line:light-dark(#00463c,#7fc9b4);--edge:light-dark(#a9bdb7,#3c5a53);
+ --hl:light-dark(#d4f28f,#44731f);--curf:light-dark(#cfe0ff,#24427a);--curl:light-dark(#2a6fdb,#8db4ff);
+ --bd:light-dark(#dbe5e1,#1f3a33);--dot:light-dark(#d5e0dc,#1a2f29);--soft:light-dark(#f4f8f6,#132621);
+ --acc:light-dark(#00463c,#9fdcc8);--accInk:light-dark(#ffffff,#06140f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,32px) max(4vw,16px)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600;font-size:15px;transition:background .18s,color .18s,opacity .18s,transform .12s}
+button:active:not(:disabled){transform:scale(.96)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--limeD);outline-offset:2px}
+
+.top{background:linear-gradient(180deg,var(--top),var(--top2));color:#fff;padding-bottom:22px}
+.hd{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font:700 clamp(26px,3.6vw,36px)/1.05 "Inter Tight",Inter,sans-serif;margin:0;text-wrap:balance}
+.seg{display:inline-flex;padding:4px;gap:4px;border-radius:13px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);max-width:100%;overflow-x:auto}
+.seg button{white-space:nowrap;color:#d8ebe5;min-height:38px;padding:0 14px}
+.seg button:hover{background:rgba(255,255,255,.08);color:#fff}
+.seg button[aria-pressed=true]{background:var(--lime);color:#00463c;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.seg.lt{background:var(--soft);border-color:var(--bd)}
+.seg.lt button{color:var(--mute);min-height:36px;padding:0 10px;font-size:14px}
+.seg.lt button:hover{background:var(--bd);color:var(--ink)}
+.seg.lt button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.tabs button{min-height:42px;padding:0 18px;font-size:16px}
+
+.bar{display:flex;gap:6px;padding:6px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.18);flex-wrap:wrap;transition:box-shadow .2s}
+#num{flex:1 1 240px;border:0;background:transparent;color:#14211e;font-size:17px;padding:0 12px;min-height:48px;outline:0}
+#num::placeholder{color:#8a9a96}
+.bar:focus-within{box-shadow:0 0 0 3px var(--limeD),0 8px 24px rgba(0,0,0,.18)}
+.bar.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.bar.flash{animation:flash 1.1s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--limeD),0 8px 24px rgba(0,0,0,.18)}30%{box-shadow:0 0 0 6px var(--limeD),0 8px 24px rgba(0,0,0,.18)}100%{box-shadow:0 0 0 3px var(--limeD),0 8px 24px rgba(0,0,0,.18)}}
+.go{background:var(--top);color:#fff}.go:hover{background:#0a5f51}
+.del{background:#ffe7e2;color:#a3271a}.del:hover{background:#ffd5cc}
+.fnd{background:#eef3f1;color:#14211e}.fnd:hover{background:#e0e9e5}
+
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:16px;align-items:flex-end}
+.opt{display:grid;gap:6px}
+.opt>span{font-size:13px;color:#b9d6cd;font-weight:500}
+.stp{display:inline-flex;align-items:center;border-radius:13px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:4px}
+.stp button{min-height:38px;min-width:40px;padding:0;font-size:20px;color:#fff}
+.stp button:hover{background:rgba(255,255,255,.1)}
+.stp output,.stp input{width:46px;text-align:center;font:700 18px "Inter Tight",Inter,sans-serif;background:transparent;border:0;color:#fff;-moz-appearance:textfield;appearance:textfield}
+.stp input::-webkit-inner-spin-button,.stp input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.rnd{display:flex;gap:6px;align-items:center}
+.mk{background:var(--lime);color:#00463c;min-height:46px}
+.mk:hover{background:#fff}
+#info{margin:14px 0 0;font-size:14px;color:#cfe6de;max-width:900px}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.chd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--bd)}
+.chd b{font:700 18px "Inter Tight",Inter,sans-serif}
+#stats{color:var(--mute);font-size:14px;margin-left:10px;font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tb{background:var(--soft);border:1px solid var(--bd);min-height:40px;padding:0 12px;font-size:14px}
+.tb:not(:disabled):hover{border-color:var(--line)}
+.tb.sq{min-width:40px;padding:0;font-size:18px}
+.vr{width:1px;height:26px;background:var(--bd);margin:0 4px}
+.fig{display:flex;min-height:420px;max-height:70vh;overflow:auto;padding:16px;background:radial-gradient(var(--dot) 1.2px,transparent 1.2px) 0 0/20px 20px}
+.fig svg{margin:auto;flex:none}
+.cell{fill:var(--node);stroke:var(--line);stroke-width:1.6}
+.hlf{fill:var(--hl);stroke:var(--line);stroke-width:2.6}
+.cuf{fill:var(--curf);stroke:var(--curl);stroke-width:2.4}
+.nd{cursor:pointer}
+.ktx{fill:var(--ink);font:600 14px Inter,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.edge{stroke:var(--edge);stroke-width:1.8;fill:none}
+.chain{stroke:var(--line);stroke-width:1.4;fill:none;stroke-dasharray:4 3}
+.dot{fill:var(--line)}
+.empty{fill:var(--mute);font:500 16px Inter,sans-serif;text-anchor:middle}
+
+.player{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 14px;border-top:1px solid var(--bd)}
+.pb{display:inline-flex;gap:4px}
+.pbtn{width:44px;padding:0;display:grid;place-items:center;background:var(--soft);border:1px solid var(--bd);border-radius:12px}
+.pbtn:not(:disabled):hover{border-color:var(--line)}
+.pbtn svg{width:18px;height:18px;fill:currentColor}
+.pbtn.play{width:54px;background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.pbtn.play:not(:disabled):hover{filter:brightness(1.12)}
+.plbl{font-size:13px;font-weight:600;color:var(--mute);margin-right:2px}
+#scrub{flex:1 1 160px;min-height:44px;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent}
+#scrub::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p,0%),var(--bd) var(--p,0%))}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--acc);border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--acc)}
+#scrub::-moz-range-track{height:6px;border-radius:3px;background:var(--bd)}
+#scrub::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
+#scrub::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--acc);border:3px solid var(--card)}
+#scrub:disabled{opacity:.4;cursor:default}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:0 14px 12px;font-size:14px;color:var(--mute)}
+.lg{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;background:var(--hl);border:1.5px solid var(--line)}
+.sw.c{background:var(--curf);border-color:var(--curl)}
+#seq{overflow-wrap:anywhere;flex:1 1 220px}
+
+.side{padding:14px;position:sticky;top:12px}
+.side h2{font:700 18px "Inter Tight",Inter,sans-serif;margin:0}
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#stepLbl{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+#msg{min-height:5.6em;padding:14px 16px;border-top:1px solid var(--bd);background:var(--soft);font-size:16px;line-height:1.5}
+#msg .mt{font-weight:600}
+#msg .why{margin:6px 0 0;color:var(--mute);font-size:15px;max-width:80ch}
+#msg .pos{float:right;margin-left:10px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+li.kop{margin-top:6px;font-weight:600;background:var(--soft)}
+li.kop:first-child{margin-top:0}
+ol{position:relative;margin:0;padding:0;list-style:none;max-height:52vh;overflow:auto;display:grid;gap:3px;scroll-behavior:smooth}
+li{padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px;line-height:1.4;border:1px solid transparent;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;transition:background .2s,border-color .2s}
+li:hover{background:var(--soft)}
+li.on{background:var(--soft);border-color:var(--line)}
+li.past{opacity:.62}
+li .n{font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;min-width:1.6em}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;margin-right:6px;color:#fff;vertical-align:1px}
+.k-ins{background:#1f8f5f}.k-del{background:#d9483b}.k-split{background:#2a6fdb}.k-borrow{background:#b97f00}.k-merge{background:#6d58b8}.k-find{background:#00838f}.k-visit{background:#3f7fbf}.k-warn{background:#d9483b}.k-info{background:#6b7c78}.k-op{background:#14211e}.k-done{background:#1f8f5f}.k-undo{background:#8a6d00}.k-redo{background:#8a6d00}
+:root[data-theme=dark] .k-op{background:#3a5a52}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .k-op{background:#3a5a52}}
+.hint{margin:12px 0 0;font-size:13px;color:var(--mute);line-height:1.9}
+kbd{font:600 12px Inter,sans-serif;padding:1px 6px;border:1px solid var(--bd);border-bottom-width:2px;border-radius:6px;background:var(--soft)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.side{position:static}ol{max-height:50vh}}
+@media(max-width:600px){.bar button{flex:1 1 30%}.fig{min-height:320px}.vr{display:none}#scrub{order:3;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}ol{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="hd">
+  <h1>Деревья поиска по шагам</h1>
+  <div class="seg tabs" id="tabs" role="group" aria-label="Тип дерева">
+   <button data-v="bst">Двоичное (BST)</button><button data-v="b">B-tree</button><button data-v="bp">B+ tree</button>
+  </div>
+ </div>
+ <form id="f" class="bar">
+  <input id="num" autocomplete="off" aria-label="Числа" placeholder="Числа через пробел или запятую: 10 20 5 6 12">
+  <button type="submit" class="go" title="Enter">Вставить</button>
+  <button type="button" class="del" id="bDel" title="Shift+Enter">Удалить</button>
+  <button type="button" class="fnd" id="bFind">Найти</button>
+ </form>
+ <div class="opts">
+  <div class="opt" id="ordWrap"><span>Порядок m (макс. детей)</span>
+   <div class="stp"><button type="button" id="mMinus" aria-label="Уменьшить m">−</button><output id="mVal">3</output><button type="button" id="mPlus" aria-label="Увеличить m">+</button></div></div>
+  <div class="opt" id="biasWrap"><span>Медиана при разбиении</span>
+   <div class="seg" data-k="bias" role="group" aria-label="Медиана"><button data-v="left">левая</button><button data-v="right">правая</button></div></div>
+  <div class="opt" id="repWrap"><span>Замена при удалении</span>
+   <div class="seg" data-k="rep" role="group" aria-label="Замена"><button data-v="succ">преемник</button><button data-v="pred">предшественник</button></div></div>
+  <div class="opt"><span>Показ операций</span>
+   <div class="seg" data-k="mode" role="group" aria-label="Показ"><button data-v="step">по шагам</button><button data-v="all">сразу</button></div></div>
+  <div class="opt"><span>Случайный список, чисел</span>
+   <div class="rnd"><div class="stp"><button type="button" id="cMinus" aria-label="Меньше чисел">−</button><input id="cnt" type="number" min="1" max="80" value="12" aria-label="Количество чисел"><button type="button" id="cPlus" aria-label="Больше чисел">+</button></div>
+   <button type="button" class="mk" id="bRnd" title="Числа попадут в поле ввода — постройте дерево сами и проверьте">Создать список</button></div></div>
+ </div>
+ <p id="info"></p>
+</header>
+<main class="band main">
+ <section class="card">
+  <div class="chd">
+   <div><b id="tName"></b><span id="stats"></span></div>
+   <div class="tools">
+    <button class="tb" id="bUndo">↶ Отменить</button><button class="tb" id="bRedo">Повторить ↷</button>
+    <span class="vr"></span>
+    <button class="tb sq" id="zOut" aria-label="Уменьшить">−</button><button class="tb" id="zFit">По размеру</button><button class="tb sq" id="zIn" aria-label="Увеличить">+</button>
+    <span class="vr"></span>
+    <button class="tb" id="bClr">Очистить всё</button>
+   </div>
+  </div>
+  <div class="fig" id="fig"><svg id="svg" aria-label="Дерево"></svg></div>
+  <div id="msg" aria-live="polite"></div>
+  <div class="player">
+   <span class="plbl">Шаги операции</span>
+   <div class="pb">
+    <button class="pbtn" id="pFirst" aria-label="К началу операции" title="Home"><svg viewBox="0 0 24 24"><path d="M5 5h2.5v14H5zM19 5v14L8.5 12z"/></svg></button>
+    <button class="pbtn" id="pPrev" aria-label="Шаг назад" title="←"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
+    <button class="pbtn play" id="pPlay" aria-label="Воспроизвести" title="Пробел"><svg viewBox="0 0 24 24" id="pIco"><path d="M7 4.5v15L19.5 12z"/></svg></button>
+    <button class="pbtn" id="pNext" aria-label="Шаг вперёд" title="→"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+    <button class="pbtn" id="pLast" aria-label="Сразу к результату" title="End"><svg viewBox="0 0 24 24"><path d="M16.5 5H19v14h-2.5zM5 5v14l10.5-7z"/></svg></button>
+   </div>
+   <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Шаг операции">
+   <div class="seg lt" data-k="speed" role="group" aria-label="Скорость"><button data-v="0.5">×0.5</button><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button></div>
+  </div>
+  <div class="meta">
+   <span class="lg"><i class="sw c"></i>сравниваем</span>
+   <span class="lg"><i class="sw"></i>затронуто</span>
+   <span id="seq"></span>
+  </div>
+ </section>
+ <aside class="card side">
+  <div class="sh"><h2>Все шаги</h2><span id="stepLbl"></span></div>
+  <ol id="steps"></ol>
+  <p class="hint"><kbd>Enter</kbd> вставить · <kbd>Shift</kbd>+<kbd>Enter</kbd> удалить · <kbd>Пробел</kbd> пуск/пауза · <kbd>←</kbd> <kbd>→</kbd> шаги · <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> отменить/повторить действие · клик по ключу подставит его в поле</p>
+ </aside>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={type:'b',m:3,bias:'left',rep:'succ',mode:'step',speed:1,root:null,order:[],hist:[],future:[],steps:[],cur:0,quiet:false,zoom:null,fit:1};
+const clone=x=>x==null?null:JSON.parse(JSON.stringify(x));
+const snap=(msg,hl=[],kind='info',cur=[],why='')=>{if(!S.quiet)S.steps.push({msg,why,tree:clone(S.root),type:S.type,m:S.m,hl,kind,cur})};
+const fmt=a=>'['+a.join(', ')+']';
+const TAG={ins:'вставка',del:'удаление',split:'разбиение',borrow:'заём',merge:'слияние',find:'найдено',visit:'сравнение',warn:'внимание',info:'инфо',op:'операция',done:'итог',undo:'отмена',redo:'повтор'};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- BST ---------- */
+const go=(k,n)=>`${k} ${k<n.k?'<':'>'} ${n.k} → ${k<n.k?'влево':'вправо'}`;
+function bstInsert(k){
+ if(!S.root){S.root={k,l:null,r:null};snap(`Дерево пустое — ${k} становится корнем`,[k],'ins');return true}
+ let n=S.root;
+ for(;;){
+  if(k===n.k){snap(`${k} уже есть в дереве — пропуск`,[k],'warn',['K'+k]);return false}
+  const d=k<n.k?'l':'r';snap(go(k,n),[],'visit',['K'+n.k]);
+  if(!n[d]){n[d]={k,l:null,r:null};snap(`Место свободно: ${k} — ${d==='l'?'левый':'правый'} сын ${n.k}`,[k],'ins');return true}
+  n=n[d];
+ }
+}
+function bstDelete(k){
+ let p=null,n=S.root,d=null;
+ while(n&&n.k!==k){snap(go(k,n),[],'visit',['K'+n.k]);p=n;d=k<n.k?'l':'r';n=n[d]}
+ if(!n){snap(`${k} не найден — удалять нечего`,[],'warn');return false}
+ snap(`Нашли ${k}`,[],'visit',['K'+k]);
+ const set=c=>{if(!p)S.root=c;else p[d]=c};
+ if(!n.l||!n.r){
+  const c=n.l||n.r;set(c);
+  snap(c?`У ${k} один ребёнок — поддерево ${c.k} встаёт на его место`:`${k} — лист, просто убираем`,c?[c.k]:[],'del');
+  return true;
+ }
+ let pp=n,x;
+ if(S.rep==='succ'){x=n.r;while(x.l){pp=x;x=x.l}}else{x=n.l;while(x.r){pp=x;x=x.r}}
+ snap(`У ${k} два ребёнка — ищем ${S.rep==='succ'?'преемника (min справа)':'предшественника (max слева)'}: это ${x.k}`,[],'visit',['K'+k,'K'+x.k]);
+ const xk=x.k;
+ if(S.rep==='succ'){if(pp===n)pp.r=x.r;else pp.l=x.r}else{if(pp===n)pp.l=x.l;else pp.r=x.l}
+ n.k=xk;
+ snap(`${xk} переезжает на место ${k}`,[xk],'del');
+ return true;
+}
+
+/* ---------- B / B+ ---------- */
+const bp=()=>S.type==='bp';
+const leaf=n=>!n.children.length;
+const N=(keys,children=[])=>({keys,children});
+const maxK=()=>S.m-1;
+const minInt=()=>Math.ceil(S.m/2)-1;
+const minLeaf=()=>bp()?Math.ceil((S.m-1)/2):Math.ceil(S.m/2)-1;
+const ids=n=>n.keys.map(k=>(bp()&&!leaf(n)?'I':'K')+k);
+function cidx(n,k){let i=0;while(i<n.keys.length&&(bp()?k>=n.keys[i]:k>n.keys[i]))i++;return i}
+function via(n,k,i){
+ const a=n.keys[i-1],b=n.keys[i];
+ if(i===0)return `${k} < ${b} → крайний левый потомок`;
+ if(i===n.keys.length)return `${k} ${bp()?'≥':'>'} ${a} → крайний правый потомок`;
+ return `${a} ${bp()?'≤':'<'} ${k} < ${b} → потомок №${i+1}`;
+}
+function btHas(k){
+ let n=S.root;if(!n)return false;
+ for(;;){if((!bp()||leaf(n))&&n.keys.includes(k))return true;if(leaf(n))return false;n=n.children[cidx(n,k)]}
+}
+function toLeaf(k){
+ const path=[];let n=S.root;
+ while(!leaf(n)){const i=cidx(n,k);snap(`Узел ${fmt(n.keys)}: ${via(n,k,i)}`,[],'visit',ids(n));path.push([n,i]);n=n.children[i]}
+ return{n,path};
+}
+function btInsert(k){
+ if(!S.root){S.root=N([k]);snap(`Дерево пустое — создаём корень-лист [${k}]`,[k],'ins');return true}
+ if(btHas(k)){snap(`${k} уже есть — пропуск`,[k],'warn');return false}
+ const{n,path}=toLeaf(k);
+ n.keys.push(k);n.keys.sort((a,b)=>a-b);
+ snap(`Кладём ${k} в лист → ${fmt(n.keys)}`+(n.keys.length>maxK()?` — переполнение (макс. ${maxK()})`:''),[k],n.keys.length>maxK()?'warn':'ins',n.keys.length>maxK()?ids(n):[]);
+ let x=n;
+ while(x.keys.length>maxK()){
+  const lf=leaf(x),len=x.keys.length;let L,R,up,how;
+  if(bp()&&lf){
+   const s=S.bias==='left'?Math.ceil(len/2):Math.floor(len/2);
+   L=N(x.keys.slice(0,s));R=N(x.keys.slice(s));up=R.keys[0];
+   how=`Лист ${fmt(x.keys)} → ${fmt(L.keys)} и ${fmt(R.keys)}, ${up} копируется вверх`;
+  }else{
+   const mid=S.bias==='left'?Math.floor((len-1)/2):Math.ceil((len-1)/2);
+   up=x.keys[mid];L=N(x.keys.slice(0,mid),x.children.slice(0,mid+1));R=N(x.keys.slice(mid+1),x.children.slice(mid+1));
+   how=`Узел ${fmt(x.keys)} → ${fmt(L.keys)} | ${up} | ${fmt(R.keys)}, медиана ${up} поднимается`;
+  }
+  if(!path.length){S.root=N([up],[L,R]);snap(`${how}; новый корень [${up}]`,[up],'split');break}
+  const[p,i]=path.pop();p.keys.splice(i,0,up);p.children.splice(i,1,L,R);
+  const over=p.keys.length>maxK();
+  snap(`${how}; родитель → ${fmt(p.keys)}`+(over?' — теперь переполнен он':''),[up],'split',over?ids(p):[]);
+  x=p;
+ }
+ return true;
+}
+function btDelete(k){
+ if(!S.root){snap(`Дерево пустое — удалять нечего`,[],'warn');return false}
+ let n,path=[];
+ if(!bp()){
+  n=S.root;
+  while(!n.keys.includes(k)){
+   if(leaf(n)){snap(`Узел ${fmt(n.keys)} — лист, ${k} нет — удалять нечего`,[],'warn',ids(n));return false}
+   const i=cidx(n,k);snap(`Узел ${fmt(n.keys)}: ${via(n,k,i)}`,[],'visit',ids(n));path.push([n,i]);n=n.children[i];
+  }
+  snap(`Нашли ${k} в узле ${fmt(n.keys)}`,[],'visit',ids(n));
+  const j=n.keys.indexOf(k);
+  if(!leaf(n)){
+   let x,r;
+   if(S.rep==='pred'){path.push([n,j]);x=n.children[j];while(!leaf(x)){path.push([x,x.children.length-1]);x=x.children.at(-1)}r=x.keys.pop()}
+   else{path.push([n,j+1]);x=n.children[j+1];while(!leaf(x)){path.push([x,0]);x=x.children[0]}r=x.keys.shift()}
+   n.keys[j]=r;
+   snap(`${k} во внутреннем узле — на его место ${S.rep==='succ'?'преемник':'предшественник'} ${r} из листа`,[r],'del');
+   n=x;
+  }else{n.keys.splice(j,1);snap(`Убираем ${k} из листа → ${fmt(n.keys)}`,[],'del',ids(n))}
+ }else{
+  const f=toLeaf(k);n=f.n;path=f.path;
+  if(!n.keys.includes(k)){snap(`Лист ${fmt(n.keys)}: ${k} нет — удалять нечего`,[],'warn',ids(n));return false}
+  n.keys.splice(n.keys.indexOf(k),1);
+  snap(`Убираем ${k} из листа → ${fmt(n.keys)}`,[],'del',ids(n));
+ }
+ fix(n,path);
+ if(bp())fixSeps(k);
+ return true;
+}
+function merge(p,j){
+ const a=p.children[j],b=p.children[j+1],sep=p.keys[j],lf=leaf(a);
+ if(bp()&&lf)a.keys=a.keys.concat(b.keys);else{a.keys=[...a.keys,sep,...b.keys];a.children=a.children.concat(b.children)}
+ p.keys.splice(j,1);p.children.splice(j+1,1);
+ snap(`Сливаем с братом → ${fmt(a.keys)}; разделитель ${sep} ${bp()&&lf?'удаляется из родителя':'спускается из родителя'}`,a.keys.slice(),'merge');
+}
+function fix(n,path){
+ while(path.length){
+  const lf=leaf(n),min=lf?minLeaf():minInt();
+  if(n.keys.length>=min)return;
+  const[p,i]=path.pop(),L=p.children[i-1],R=p.children[i+1];
+  const pre=`Недобор: ${fmt(n.keys)} меньше минимума ${min}`;
+  if(L&&L.keys.length>min){
+   if(bp()&&lf){n.keys.unshift(L.keys.pop());p.keys[i-1]=n.keys[0];snap(`${pre}. Берём ${n.keys[0]} у левого брата, разделитель в родителе → ${p.keys[i-1]}`,[n.keys[0]],'borrow')}
+   else{n.keys.unshift(p.keys[i-1]);p.keys[i-1]=L.keys.pop();if(!lf)n.children.unshift(L.children.pop());snap(`${pre}. Заём у левого брата: ${n.keys[0]} спускается из родителя, ${p.keys[i-1]} поднимается из брата`,[n.keys[0],p.keys[i-1]],'borrow')}
+   return;
+  }
+  if(R&&R.keys.length>min){
+   if(bp()&&lf){const t=R.keys.shift();n.keys.push(t);p.keys[i]=R.keys[0];snap(`${pre}. Берём ${t} у правого брата, разделитель в родителе → ${p.keys[i]}`,[t,p.keys[i]],'borrow')}
+   else{n.keys.push(p.keys[i]);p.keys[i]=R.keys.shift();if(!lf)n.children.push(R.children.shift());snap(`${pre}. Заём у правого брата: ${n.keys.at(-1)} спускается из родителя, ${p.keys[i]} поднимается из брата`,[n.keys.at(-1),p.keys[i]],'borrow')}
+   return;
+  }
+  snap(`${pre}, у братьев лишних ключей нет — нужно слияние`,[],'warn');
+  merge(p,L?i-1:i);
+  n=p;
+ }
+ if(S.root&&!S.root.keys.length){
+  if(leaf(S.root)){S.root=null;snap('Дерево пустое',[],'info')}
+  else{S.root=S.root.children[0];snap('Корень опустел — его единственный ребёнок становится новым корнем',[],'merge')}
+ }
+}
+function fixSeps(k){
+ const walk=n=>{
+  if(leaf(n))return;
+  const j=n.keys.indexOf(k);
+  if(j>=0){let x=n.children[j+1];while(!leaf(x))x=x.children[0];n.keys[j]=x.keys[0];snap(`Разделитель ${k} заменяем на ${x.keys[0]} — минимум правого поддерева`,[x.keys[0]],'info')}
+  n.children.forEach(walk);
+ };
+ if(S.root)walk(S.root);
+}
+
+/* ---------- поиск ---------- */
+function find(k){
+ if(!S.root){snap(`Дерево пустое — ${k} нет`,[],'warn');return}
+ if(S.type==='bst'){
+  let n=S.root;
+  while(n){if(n.k===k){snap(`${k} найден`,[k],'find',['K'+k]);return}snap(go(k,n),[],'visit',['K'+n.k]);n=k<n.k?n.l:n.r}
+  snap(`Дальше пусто — ${k} в дереве нет`,[],'warn');return;
+ }
+ let n=S.root;
+ for(;;){
+  if((!bp()||leaf(n))&&n.keys.includes(k)){snap(`${k} найден в узле ${fmt(n.keys)}`,[k],'find',ids(n));return}
+  if(leaf(n)){snap(`Лист ${fmt(n.keys)}: ${k} нет`,[],'warn',ids(n));return}
+  const i=cidx(n,k);snap(`Узел ${fmt(n.keys)}: ${via(n,k,i)}`,[],'visit',ids(n));n=n.children[i];
+ }
+}
+
+/* ---------- история ---------- */
+const mark=label=>({root:clone(S.root),order:S.order.slice(),type:S.type,m:S.m,bias:S.bias,label});
+const restore=h=>Object.assign(S,{root:clone(h.root),order:h.order.slice(),type:h.type,m:h.m,bias:h.bias});
+function pushHist(h){if(!h.seg)h.view=S.steps;S.hist.push(h);if(S.hist.length>500)S.hist.shift();S.future=[]}
+function single(msg,kind='info'){S.steps=[];snap(msg,[],kind);listSteps();goTo(0);save()}
+function undo(){
+ const h=S.hist.pop();if(!h)return;stop();
+ const f=mark(h.label);f.seg=h.seg;S.future.push(f);
+ restore(h);
+ if(h.seg){S.steps=[];snap(`Отменено: ${h.label} — ▶ покажет её ещё раз`,[],'undo');S.steps.push(...h.seg);listSteps();goTo(0)}
+ else{S.steps=(h.view||[]).slice();snap(`Отменено: ${h.label}`,[],'undo');listSteps();goTo(S.steps.length-1)}
+ save();
+}
+function redo(){
+ const h=S.future.pop();if(!h)return;stop();
+ const b=mark(h.label);b.seg=h.seg;if(!h.seg)b.view=S.steps;S.hist.push(b);
+ restore(h);
+ if(h.seg){S.steps=h.seg.slice();snap(`Повторено: ${h.label}`,[],'redo');listSteps();if(S.mode==='step'){goTo(0);play()}else goTo(S.steps.length-1);save()}
+ else single(`Повторено: ${h.label}`,'redo');
+}
+
+/* ---------- операции ---------- */
+const ins=k=>S.type==='bst'?bstInsert(k):btInsert(k);
+const del=k=>S.type==='bst'?bstDelete(k):btDelete(k);
+const parse=()=>$('num').value.split(/[\s,;]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+function shake(){const b=$('f');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');$('num').focus()}
+function run(kind,keys){
+ if(!keys.length){shake();return}
+ stop();S.steps=[];
+ snap(`${({ins:'Вставка',del:'Удаление',find:'Поиск'})[kind]}: ${keys.join(', ')}`,[],'info');
+ const done=[];
+ for(const k of keys){
+  if(kind==='find'){find(k);continue}
+  const h=mark(`${kind==='ins'?'вставка':'удаление'} ${k}`),start=S.steps.length;
+  if(kind==='ins'?ins(k):del(k)){
+   S.order=kind==='ins'?[...S.order,k]:S.order.filter(v=>v!==k);
+   h.seg=S.steps.slice(start);pushHist(h);done.push(k);
+  }
+ }
+ if(kind!=='find')snap(done.length?`Готово: ${kind==='ins'?'вставлено':'удалено'} ${done.join(', ')}`:'Дерево не изменилось',kind==='ins'?done:[],'info');
+ listSteps();save();
+ if(S.mode==='step'&&S.steps.length>2){goTo(0);play()}else goTo(S.steps.length-1);
+}
+function randomList(){
+ const n=Math.min(80,Math.max(1,parseInt($('cnt').value)||12));$('cnt').value=n;
+ const hi=Math.max(99,n*3),set=new Set();while(set.size<n)set.add(1+Math.floor(Math.random()*hi));
+ stop();
+ const had=!!S.root;
+ if(had){pushHist(mark('очистка под случайный список'));S.root=null;S.order=[]}
+ $('num').value=[...set].join(' ');
+ single(`Случайный список из ${n} чисел — в поле ввода. Постройте дерево сами, потом нажмите «Вставить» и сверьтесь`+(had?'. Прежнее дерево убрано, «Отменить» вернёт его':''));
+ const b=$('f');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');
+ $('num').focus();$('num').setSelectionRange(0,0);$('num').scrollLeft=0;
+}
+function rebuild(note,label){
+ if(label)pushHist(mark(label));
+ stop();const keys=S.order.slice();S.root=null;S.order=[];S.quiet=true;
+ for(const k of keys)if(ins(k))S.order.push(k);
+ S.quiet=false;single(note||`Перестроено: ${name()} из ${keys.length} ключей в исходном порядке вставки`);
+}
+const name=()=>({bst:'Двоичное дерево поиска',b:'B-tree',bp:'B+ tree'})[S.type];
+
+/* ---------- проигрыватель ---------- */
+let timer=null;
+const delay=()=>1100/S.speed;
+function goTo(i){S.cur=Math.max(0,Math.min(S.steps.length-1,i));showStep()}
+function tick(){goTo(S.cur+1);if(S.cur>=S.steps.length-1)stop();else timer=setTimeout(tick,delay())}
+function play(){if(S.steps.length<2)return;if(S.cur>=S.steps.length-1)goTo(0);clearTimeout(timer);timer=setTimeout(tick,delay()*.55);playUI()}
+function stop(){clearTimeout(timer);timer=null;playUI()}
+function playUI(){
+ $('pIco').innerHTML=timer?'<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>':'<path d="M7 4.5v15L19.5 12z"/>';
+ $('pPlay').setAttribute('aria-label',timer?'Пауза':'Воспроизвести');
+}
+const man=f=>()=>{stop();f()};
+
+/* ---------- раскладка ---------- */
+function layout(tree,type,hl,cur){
+ const H=new Set(hl),C=new Set(cur),cells=new Map(),edges=new Map();
+ if(!tree)return{cells,edges,W:440,H:130};
+ const all=[];(function g(n){if(!n)return;if(type==='bst'){all.push(n.k);g(n.l);g(n.r)}else{all.push(...n.keys);n.children.forEach(g)}})(tree);
+ const digits=Math.max(2,...all.map(v=>String(v).length));
+ const cell=(id,k,x,y,w,h,shape)=>cells.set(id,{id,k,x,y,w,h,shape,o:1,s:1,hl:H.has(k)?1:0,cu:C.has(id)?1:0});
+ if(type==='bst'){
+  const r=Math.max(19,digits*4.6+9),dx=r*2+10,dy=76;let i=0,maxd=0;const ns=[];
+  (function lay(n,d){if(!n)return;lay(n.l,d+1);ns.push({n,x:i++*dx+r+10,y:d*dy+r+10});maxd=Math.max(maxd,d);lay(n.r,d+1)})(tree,0);
+  for(const o of ns)cell('K'+o.n.k,o.n.k,o.x-r,o.y-r,2*r,2*r,'c');
+  for(const o of ns)for(const c of[o.n.l,o.n.r])if(c)edges.set(`K${o.n.k}-K${c.k}`,{kind:'line',a:{t:'c',id:'K'+o.n.k},b:{t:'c',id:'K'+c.k}});
+  return{cells,edges,W:i*dx+20,H:maxd*dy+2*r+20};
+ }
+ const cw=Math.max(38,digits*9+18),ch=36,gap=24,lv=92;let x=10,maxd=0,ec=0;const leaves=[];
+ const idOf=(k,lf)=>(type==='bp'&&!lf?'I':'K')+k;
+ (function lay(n,d){
+  const lf=!n.children.length,o={n,d,w:Math.max(1,n.keys.length)*cw,kids:[]};maxd=Math.max(maxd,d);
+  if(lf){o.x=x;x+=o.w+gap;leaves.push(o)}
+  else{o.kids=n.children.map(c=>lay(c,d+1));const a=o.kids[0],b=o.kids.at(-1);o.x=(a.x+a.w/2+b.x+b.w/2)/2-o.w/2}
+  o.y=d*lv+10;
+  o.ids=n.keys.length?n.keys.map(k=>idOf(k,lf)):['E'+(ec++)];
+  if(n.keys.length)n.keys.forEach((k,i)=>cell(o.ids[i],k,o.x+i*cw,o.y,cw,ch,'r'));
+  else cell(o.ids[0],'',o.x,o.y,cw,ch,'r');
+  o.kids.forEach((c,i)=>{
+   const a=i===0?{t:'bl',id:o.ids[0]}:{t:'br',id:o.ids[i-1]};
+   edges.set(`${a.id}${a.t}>${c.ids[0]}`,{kind:'tree',a,b:{t:'top',id:c.ids[0],id2:c.ids.at(-1)}});
+  });
+  return o;
+ })(tree,0);
+ if(type==='bp')for(let i=0;i+1<leaves.length;i++){const a=leaves[i].ids.at(-1),b=leaves[i+1].ids[0];edges.set(`ch${a}>${b}`,{kind:'chain',a:{t:'rm',id:a},b:{t:'lm',id:b}})}
+ return{cells,edges,W:x-gap+20,H:maxd*lv+ch+20};
+}
+
+/* ---------- анимация ---------- */
+let V={cells:new Map(),edges:new Map(),W:440,H:130,T:{cells:new Map(),W:440}},raf=0,fin=0;
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+const NUM=['x','y','w','h','o','s','hl','cu'];
+function animateTo(T){
+ cancelAnimationFrame(raf);
+ const A=V,cells=new Map(),edges=new Map();
+ for(const[id,c]of T.cells){
+  const o=A.cells.get(id);let from;
+  if(o)from=o;
+  else{let tw=null;for(const z of A.cells.values())if(z.k===c.k&&z.o>.5){tw=z;break}
+   from=tw?{...c,x:tw.x,y:tw.y,o:0,s:.85,hl:0,cu:0}:{...c,y:c.y-14,o:0,s:.4,hl:0,cu:0}}
+  cells.set(id,{f:from,t:c,pulse:c.hl&&!(o&&o.hl>.5)});
+ }
+ for(const[id,o]of A.cells)if(!T.cells.has(id))cells.set(id,{f:o,t:{...o,o:0,s:.4,hl:0,cu:0,y:o.y+10}});
+ for(const[id,e]of T.edges)edges.set(id,{e,f:A.edges.get(id)?.o??0,t:1});
+ for(const[id,e]of A.edges)if(!T.edges.has(id))edges.set(id,{e:e.e,f:e.o,t:0});
+ const dur=reduce?0:timer?Math.min(620,delay()*.7):520,t0=performance.now();
+ const frame=now=>{
+  const p=dur?Math.min(1,(now-t0)/dur):1,e=ease(p);
+  const C=new Map(),E=new Map();
+  for(const[id,z]of cells){const c={...z.t};for(const k of NUM)c[k]=z.f[k]+(z.t[k]-z.f[k])*e;if(z.pulse)c.s*=1+.18*Math.sin(Math.PI*e);c.shape=e<.5?z.f.shape:z.t.shape;C.set(id,c)}
+  for(const[id,z]of edges)E.set(id,{e:z.e,o:z.f+(z.t-z.f)*e});
+  V={cells:C,edges:E,W:A.W+(T.W-A.W)*e,H:A.H+(T.H-A.H)*e,T,e};
+  paint();
+  if(p<1)raf=requestAnimationFrame(frame);
+  else{clearTimeout(fin);for(const[id,c]of C)if(c.o<.01)C.delete(id);for(const[id,z]of E)if(z.o<.01)E.delete(id)}
+ };
+ clearTimeout(fin);fin=setTimeout(()=>{cancelAnimationFrame(raf);frame(t0+dur+1)},dur+120);
+ frame(t0);
+}
+function pt(s,C){
+ const c=C.get(s.id);if(!c)return null;
+ switch(s.t){
+  case'c':return[c.x+c.w/2,c.y+c.h/2];case'bl':return[c.x,c.y+c.h];case'br':return[c.x+c.w,c.y+c.h];
+  case'rm':return[c.x+c.w,c.y+c.h/2];case'lm':return[c.x,c.y+c.h/2];
+  case'top':{const b=C.get(s.id2)||c;return[(c.x+b.x+b.w)/2,c.y]}
+ }
+}
+const f1=v=>Math.round(v*10)/10;
+function paint(){
+ const{cells,edges,W,H,T}=V,svg=$('svg');
+ S.fit=Math.max(.4,Math.min(1.45,($('fig').clientWidth-34)/T.W));
+ const sc=S.zoom??S.fit;
+ svg.setAttribute('viewBox',`0 0 ${f1(W)} ${f1(H)}`);svg.style.width=f1(W*sc)+'px';svg.style.height=f1(H*sc)+'px';
+ let out='<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="dot"/></marker></defs>';
+ for(const{e,o}of edges.values()){
+  const a=pt(e.a,cells),b=pt(e.b,cells);if(!a||!b||o<.01)continue;
+  if(e.kind==='line')out+=`<line class="edge" opacity="${f1(o*100)/100}" x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`;
+  else if(e.kind==='chain')out+=`<line class="chain" opacity="${f1(o*100)/100}" x1="${f1(a[0]+2)}" y1="${f1(a[1])}" x2="${f1(b[0]-4)}" y2="${f1(b[1])}" marker-end="url(#ar)"/>`;
+  else{const m=(b[1]-a[1])*.45;out+=`<g opacity="${f1(o*100)/100}"><path class="edge" d="M${f1(a[0])} ${f1(a[1])}C${f1(a[0])} ${f1(a[1]+m)} ${f1(b[0])} ${f1(b[1]-m)} ${f1(b[0])} ${f1(b[1])}"/><circle class="dot" cx="${f1(a[0])}" cy="${f1(a[1])}" r="3.2"/></g>`}
+ }
+ for(const c of cells.values()){
+  if(c.o<.01)continue;
+  const w=c.w/2,h=c.h/2,sh=c.shape==='c'
+   ?cls=>`<circle class="${cls}" r="${f1(w)}"/>`
+   :cls=>`<rect class="${cls}" x="${f1(-w)}" y="${f1(-h)}" width="${f1(c.w)}" height="${f1(c.h)}" rx="6"/>`;
+  out+=`<g class="nd" data-k="${c.k}" transform="translate(${f1(c.x+w)} ${f1(c.y+h)}) scale(${Math.round(c.s*1000)/1000})" opacity="${Math.round(c.o*100)/100}">${sh('cell')}`
+   +(c.cu>.01?`<g opacity="${Math.round(c.cu*100)/100}">${sh('cuf')}</g>`:'')
+   +(c.hl>.01?`<g opacity="${Math.round(c.hl*100)/100}">${sh('hlf')}</g>`:'')
+   +`<text class="ktx">${c.k}</text></g>`;
+ }
+ if(!T.cells.size)out+=`<text class="empty" x="${f1(W/2)}" y="${f1(H/2)}" opacity="${V.e??1}">Дерево пустое — введите числа и нажмите «Вставить»</text>`;
+ svg.innerHTML=out;
+ $('zFit').textContent=S.zoom==null?'По размеру':Math.round(sc*100)+'%';
+}
+
+/* ---------- интерфейс ---------- */
+function listSteps(){
+ $('steps').innerHTML=S.steps.map((s,i)=>`<li data-i="${i}" class="k${s.kind}"><span class="n">${i+1}</span><span><span class="tag k-${s.kind}">${TAG[s.kind]}</span>${s.msg}</span></li>`).join('');
+ $('scrub').max=Math.max(0,S.steps.length-1);
+}
+function showStep(){
+ const st=S.steps[S.cur];
+ const T=st?layout(st.tree,st.type,st.hl,st.cur):layout(S.root,S.type,[],[]);
+ animateTo(T);
+ const ol=$('steps');
+ [...ol.children].forEach((li,i)=>{li.classList.toggle('on',i===S.cur);li.classList.toggle('past',i<S.cur)});
+ const li=ol.children[S.cur];
+ if(li&&(li.offsetTop<ol.scrollTop||li.offsetTop+li.offsetHeight>ol.scrollTop+ol.clientHeight))ol.scrollTop=li.offsetTop-ol.clientHeight/2;
+ $('msg').innerHTML=st?`<span class="pos">шаг ${S.cur+1} из ${S.steps.length}</span><span class="tag k-${st.kind}">${TAG[st.kind]}</span><span class="mt">${st.msg}</span>${st.why?`<p class="why">${st.why}</p>`:''}`:'';
+ $('stepLbl').textContent=S.steps.length?`шаг ${S.cur+1} из ${S.steps.length}`:'';
+ $('scrub').value=S.cur;$('scrub').disabled=S.steps.length<2;
+ $('scrub').style.setProperty('--p',(S.steps.length>1?S.cur/(S.steps.length-1)*100:0)+'%');
+ $('pFirst').disabled=$('pPrev').disabled=S.cur<=0;
+ $('pNext').disabled=$('pLast').disabled=S.cur>=S.steps.length-1;
+ $('pPlay').disabled=S.steps.length<2;
+ const t=st?st.tree:S.root,ty=st?st.type:S.type,ks=[];let h=0;
+ (function g(x,d){if(!x)return;h=Math.max(h,d);if(ty==='bst'){ks.push(x.k);g(x.l,d+1);g(x.r,d+1)}else{if(ty!=='bp'||!x.children.length)ks.push(...x.keys);x.children.forEach(c=>g(c,d+1))}})(t,1);
+ $('stats').textContent=`${ks.length} ключ(ей) · высота ${h}`;
+ $('seq').textContent=ks.length?`По порядку: ${ks.sort((a,b)=>a-b).join(', ')}`:'';
+ controls();
+}
+function controls(){
+ const isB=S.type!=='bst';
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.type));
+ document.querySelectorAll('.seg[data-k] button').forEach(b=>b.setAttribute('aria-pressed',String(S[b.parentNode.dataset.k])===b.dataset.v));
+ $('ordWrap').hidden=$('biasWrap').hidden=!isB;$('repWrap').hidden=S.type==='bp';
+ $('mVal').textContent=S.m;$('mMinus').disabled=S.m<=3;$('mPlus').disabled=S.m>=10;
+ $('tName').textContent=name()+(isB?` · m=${S.m}`:'');
+ $('info').textContent=S.type==='bst'
+  ?'Слева меньше, справа больше. Узел с двумя детьми удаляется через преемника или предшественника.'
+  :S.type==='b'
+  ?`До ${S.m} детей и ${maxK()} ключей в узле; минимум ${minInt()} (корень — от 1). При переполнении медиана поднимается в родителя.`
+  :`Данные только в листьях (до ${maxK()}, минимум ${minLeaf()}), во внутренних узлах — разделители (минимум ${minInt()}). При разбиении листа первый ключ правой половины копируется вверх; листья связаны в список.`;
+ const u=S.hist.at(-1),r=S.future.at(-1);
+ $('bUndo').disabled=!u;$('bRedo').disabled=!r;
+ $('bUndo').title=u?`Отменить: ${u.label} (Ctrl+Z)`:'Нечего отменять';$('bRedo').title=r?`Вернуть: ${r.label} (Ctrl+Y)`:'Нечего возвращать';
+ $('bClr').disabled=!S.root;
+}
+function save(){try{localStorage.setItem('trees-v1',JSON.stringify({type:S.type,m:S.m,bias:S.bias,rep:S.rep,mode:S.mode,speed:S.speed,order:S.order}))}catch(e){}}
+
+/* ---------- события ---------- */
+$('f').addEventListener('submit',e=>{e.preventDefault();run('ins',parse());$('num').select()});
+$('num').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.shiftKey){e.preventDefault();run('del',parse());$('num').select()}});
+$('bDel').onclick=()=>{run('del',parse());$('num').select()};
+$('bFind').onclick=()=>run('find',parse());
+$('bRnd').onclick=randomList;
+const setCnt=d=>{$('cnt').value=Math.min(80,Math.max(1,(parseInt($('cnt').value)||12)+d))};
+$('cMinus').onclick=()=>setCnt(-1);$('cPlus').onclick=()=>setCnt(1);
+$('cnt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();randomList()}});
+$('bUndo').onclick=undo;$('bRedo').onclick=redo;
+$('bClr').onclick=()=>{if(!S.root)return;stop();pushHist(mark('очистка'));S.root=null;S.order=[];single("Всё очищено. «Отменить» вернёт дерево")};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===S.type)return;pushHist(mark(`смена типа на ${b.textContent}`));S.type=b.dataset.v;rebuild()};
+document.querySelectorAll('.seg[data-k]').forEach(g=>g.onclick=e=>{
+ const b=e.target.closest('button'),k=g.dataset.k;if(!b||String(S[k])===b.dataset.v)return;
+ if(k==='bias'){pushHist(mark(`медиана: ${b.textContent}`));S.bias=b.dataset.v;rebuild();return}
+ S[k]=k==='speed'?+b.dataset.v:b.dataset.v;
+ if(k==='speed'&&timer){clearTimeout(timer);timer=setTimeout(tick,delay())}
+ save();controls();
+});
+const setM=v=>{v=Math.min(10,Math.max(3,v));if(v===S.m)return;pushHist(mark(`порядок m=${S.m} → ${v}`));S.m=v;rebuild()};
+$('mMinus').onclick=()=>setM(S.m-1);$('mPlus').onclick=()=>setM(S.m+1);
+$('zIn').onclick=()=>{S.zoom=Math.min(3,(S.zoom??S.fit)*1.2);paint()};
+$('zOut').onclick=()=>{S.zoom=Math.max(.25,(S.zoom??S.fit)/1.2);paint()};
+$('zFit').onclick=()=>{S.zoom=null;paint()};
+$('pPlay').onclick=()=>timer?stop():play();
+$('pFirst').onclick=man(()=>goTo(0));$('pLast').onclick=man(()=>goTo(S.steps.length-1));
+$('pPrev').onclick=man(()=>goTo(S.cur-1));$('pNext').onclick=man(()=>goTo(S.cur+1));
+$('scrub').oninput=man(()=>goTo(+$('scrub').value));
+$('steps').onclick=e=>{const li=e.target.closest('li');if(li){stop();goTo(+li.dataset.i)}};
+$('svg').addEventListener('click',e=>{const g=e.target.closest('.nd');if(g&&g.dataset.k!==''){$('num').value=g.dataset.k;$('num').focus();$('num').select()}});
+document.addEventListener('keydown',e=>{
+ const typing=e.target.matches('input')&&e.target.value!=='';
+ if((e.ctrlKey||e.metaKey)&&!typing){
+  const k=e.key.toLowerCase();
+  if((k==='z'||k==='я')&&!e.shiftKey){e.preventDefault();undo();return}
+  if(k==='y'||k==='н'||((k==='z'||k==='я')&&e.shiftKey)){e.preventDefault();redo();return}
+ }
+ if(e.target.closest('input,button,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key===' '){e.preventDefault();timer?stop():play()}
+ else if(e.key==='ArrowLeft'){stop();goTo(S.cur-1)}
+ else if(e.key==='ArrowRight'){stop();goTo(S.cur+1)}
+ else if(e.key==='Home'){stop();goTo(0)}
+ else if(e.key==='End'){stop();goTo(S.steps.length-1)}
+});
+const ro=new ResizeObserver(()=>paint());ro.observe($('fig'));
+
+/* ---------- старт ---------- */
+let saved=null;try{saved=JSON.parse(localStorage.getItem('trees-v1'))}catch(e){}
+if(saved){Object.assign(S,{type:['bst','b','bp'].includes(saved.type)?saved.type:'b',m:Math.min(10,Math.max(3,+saved.m||3)),bias:saved.bias==='right'?'right':'left',rep:saved.rep==='pred'?'pred':'succ',mode:saved.mode==='all'?'all':'step',speed:[.5,1,2,4].includes(saved.speed)?saved.speed:1,order:Array.isArray(saved.order)?saved.order.filter(Number.isFinite):[]})}
+if(S.order.length)rebuild('Восстановлено из прошлого раза');
+else{$('num').value='10 20 5 6 12 30 7 17';single('Пустое дерево. Нажмите «Вставить» — дерево построится по шагам, или создайте случайный список и постройте дерево сами')}
+}
+</script>
+</body>
+</html>
